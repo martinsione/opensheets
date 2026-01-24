@@ -4,7 +4,7 @@ import { BrainIcon, ChevronDownIcon } from "lucide-react";
 import { useControllableState } from "radix-ui/internal";
 import type { ComponentProps, ReactNode } from "react";
 import { createContext, memo, useContext, useEffect, useState } from "react";
-import { Streamdown } from "../../lib/streamdown";
+import { Streamdown } from "streamdown";
 import { cn } from "../../lib/utils";
 import {
   Collapsible,
@@ -185,3 +185,5 @@ export const ReasoningContent = memo(
 Reasoning.displayName = "Reasoning";
 ReasoningTrigger.displayName = "ReasoningTrigger";
 ReasoningContent.displayName = "ReasoningContent";
+
+
