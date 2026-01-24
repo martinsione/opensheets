@@ -1,38 +1,24 @@
 "use client";
 
 /**
- * Lightweight Streamdown implementation
- * Uses the same deps as streamdown but avoids importing from the main package
- * which bundles all shiki languages and mermaid
+ * Re-exports from the npm streamdown package with custom default components
+ * that match our design system.
  */
 
-import type { Element, Nodes } from "hast";
-import { toJsxRuntime } from "hast-util-to-jsx-runtime";
-import { Lexer } from "marked";
-import type { ComponentType, CSSProperties, JSX, ReactElement } from "react";
+import type { Element } from "hast";
+import type { ComponentType, JSX } from "react";
+import { memo, useContext } from "react";
 import {
-  createContext,
-  memo,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-  useTransition,
-} from "react";
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
-import remarkGfm from "remark-gfm";
-import remarkParse from "remark-parse";
-import type { Options as RemarkRehypeOptions } from "remark-rehype";
-import remarkRehype from "remark-rehype";
-import remend from "remend";
-
-import type { PluggableList } from "unified";
-import { unified } from "unified";
+  parseMarkdownIntoBlocks as npmParseMarkdownIntoBlocks,
+  Streamdown as NpmStreamdown,
+  StreamdownContext,
+  type StreamdownContextType,
+  type StreamdownProps as NpmStreamdownProps,
+} from "streamdown";
 import { cn } from "./utils";
 
 // ============================================================================
-// Types
+// Types (re-export compatible types)
 // ============================================================================
 
 export type ExtraProps = { node?: Element | undefined };
@@ -46,108 +32,24 @@ export type Components = {
 export type MarkdownOptions = {
   children?: string;
   components?: Components;
-  rehypePlugins?: PluggableList;
-  remarkPlugins?: PluggableList;
-  remarkRehypeOptions?: Readonly<RemarkRehypeOptions>;
 };
 
-export type StreamdownProps = MarkdownOptions & {
-  mode?: "static" | "streaming";
-  parseIncompleteMarkdown?: boolean;
-  className?: string;
-  isAnimating?: boolean;
-  caret?: "block" | "circle";
-};
-
-type BlockProps = MarkdownOptions & {
-  content: string;
-  index: number;
-};
+export type StreamdownProps = Omit<NpmStreamdownProps, "shikiTheme" | "mermaid" | "controls" | "plugins" | "remend" | "linkSafety" | "BlockComponent" | "parseMarkdownIntoBlocksFn">;
 
 // ============================================================================
 // Context
 // ============================================================================
 
-export type StreamdownContextType = {
-  isAnimating: boolean;
-  mode: "static" | "streaming";
-};
-
-export const StreamdownContext = createContext<StreamdownContextType>({
-  isAnimating: false,
-  mode: "streaming",
-});
+export { StreamdownContext };
+export type { StreamdownContextType };
 
 export const useStreamdownContext = () => useContext(StreamdownContext);
 
 // ============================================================================
-// Parse Markdown Into Blocks (from marked Lexer)
+// Parse Markdown Into Blocks
 // ============================================================================
 
-const footnoteRefPattern = /\[\^[^\]\s]{1,200}\](?!:)/;
-const footnoteDefPattern = /\[\^[^\]\s]{1,200}\]:/;
-
-export const parseMarkdownIntoBlocks = (markdown: string): string[] => {
-  if (footnoteRefPattern.test(markdown) || footnoteDefPattern.test(markdown)) {
-    return [markdown];
-  }
-
-  const tokens = Lexer.lex(markdown, { gfm: true });
-  return tokens.map((t) => t.raw);
-};
-
-// ============================================================================
-// Markdown Renderer (unified pipeline)
-// ============================================================================
-
-const EMPTY_PLUGINS: PluggableList = [];
-const DEFAULT_OPTS = { allowDangerousHtml: true };
-
-// biome-ignore lint/suspicious/noExplicitAny: Processor types are complex
-const processorCache = new Map<string, any>();
-
-const getProcessor = (opts: Readonly<MarkdownOptions>) => {
-  const key = JSON.stringify([
-    opts.remarkPlugins?.map((p) =>
-      Array.isArray(p) ? p[0]?.name : (p as { name?: string })?.name,
-    ),
-    opts.rehypePlugins?.map((p) =>
-      Array.isArray(p) ? p[0]?.name : (p as { name?: string })?.name,
-    ),
-  ]);
-
-  const cached = processorCache.get(key);
-  if (cached) return cached;
-
-  const proc = unified()
-    .use(remarkParse)
-    .use(opts.remarkPlugins || EMPTY_PLUGINS)
-    .use(
-      remarkRehype,
-      opts.remarkRehypeOptions
-        ? { ...DEFAULT_OPTS, ...opts.remarkRehypeOptions }
-        : DEFAULT_OPTS,
-    )
-    .use(opts.rehypePlugins || EMPTY_PLUGINS);
-
-  processorCache.set(key, proc);
-  return proc;
-};
-
-export const Markdown = (opts: Readonly<MarkdownOptions>): ReactElement => {
-  const proc = getProcessor(opts);
-  const content = opts.children || "";
-  const tree = proc.runSync(proc.parse(content), content) as Nodes;
-  return toJsxRuntime(tree, {
-    Fragment,
-    components: opts.components,
-    ignoreInvalidStyle: true,
-    jsx,
-    jsxs,
-    passKeys: true,
-    passNode: true,
-  });
-};
+export const parseMarkdownIntoBlocks = npmParseMarkdownIntoBlocks;
 
 // ============================================================================
 // Default Components (simple, no shiki/mermaid)
@@ -313,126 +215,23 @@ const defaultComponents: Components = {
 };
 
 // ============================================================================
-// Block Component
+// Streamdown Component (wrapper around npm package with our defaults)
 // ============================================================================
-
-const defaultRemarkPlugins: PluggableList = [[remarkGfm, {}]];
-
-const Block = memo(
-  ({ content, ...props }: BlockProps) => (
-    <Markdown {...props}>{content}</Markdown>
-  ),
-  (prev, next) => prev.content === next.content && prev.index === next.index,
-);
-Block.displayName = "Block";
-
-// ============================================================================
-// Streamdown Component
-// ============================================================================
-
-const carets = { block: " ▋", circle: " ●" };
 
 export const Streamdown = memo(
   ({
-    children,
-    mode = "streaming",
-    parseIncompleteMarkdown = true,
     components,
-    rehypePlugins = EMPTY_PLUGINS,
-    remarkPlugins = defaultRemarkPlugins,
     className,
-    isAnimating = false,
-    caret,
     ...props
   }: StreamdownProps) => {
-    const id = useId();
-    const [, startTransition] = useTransition();
-    const [displayBlocks, setDisplayBlocks] = useState<string[]>([]);
-
-    const processed = useMemo(() => {
-      if (typeof children !== "string") return "";
-      return mode === "streaming" && parseIncompleteMarkdown
-        ? remend(children)
-        : children;
-    }, [children, mode, parseIncompleteMarkdown]);
-
-    const blocks = useMemo(
-      () => parseMarkdownIntoBlocks(processed),
-      [processed],
-    );
-
-    useEffect(() => {
-      if (mode === "streaming") {
-        startTransition(() => setDisplayBlocks(blocks));
-      } else {
-        setDisplayBlocks(blocks);
-      }
-    }, [blocks, mode]);
-
-    const toRender = mode === "streaming" ? displayBlocks : blocks;
-    const keys = useMemo(
-      () => toRender.map((_, i) => `${id}-${i}`),
-      [toRender, id],
-    );
-
-    const ctx = useMemo<StreamdownContextType>(
-      () => ({ isAnimating, mode }),
-      [isAnimating, mode],
-    );
-    const merged = useMemo(
-      () => ({ ...defaultComponents, ...components }),
-      [components],
-    );
-
-    const style = useMemo(
-      () =>
-        caret && isAnimating
-          ? ({ "--streamdown-caret": `"${carets[caret]}"` } as CSSProperties)
-          : undefined,
-      [caret, isAnimating],
-    );
-
-    if (mode === "static") {
-      return (
-        <StreamdownContext.Provider value={ctx}>
-          <div className={cn("space-y-2 *:first:mt-0 *:last:mb-0", className)}>
-            <Markdown
-              components={merged}
-              rehypePlugins={rehypePlugins}
-              remarkPlugins={remarkPlugins}
-              {...props}
-            >
-              {children}
-            </Markdown>
-          </div>
-        </StreamdownContext.Provider>
-      );
-    }
+    const mergedComponents = { ...defaultComponents, ...components };
 
     return (
-      <StreamdownContext.Provider value={ctx}>
-        <div
-          className={cn(
-            "space-y-4 *:first:mt-0 *:last:mb-0",
-            caret &&
-              "*:last:after:inline *:last:after:align-baseline *:last:after:content-(--streamdown-caret)",
-            className,
-          )}
-          style={style}
-        >
-          {toRender.map((block, i) => (
-            <Block
-              key={keys[i]}
-              content={block}
-              index={i}
-              components={merged}
-              rehypePlugins={rehypePlugins}
-              remarkPlugins={remarkPlugins}
-              {...props}
-            />
-          ))}
-        </div>
-      </StreamdownContext.Provider>
+      <NpmStreamdown
+        className={cn("space-y-4 *:first:mt-0 *:last:mb-0", className)}
+        components={mergedComponents}
+        {...props}
+      />
     );
   },
   (prev, next) =>
@@ -441,3 +240,17 @@ export const Streamdown = memo(
     prev.mode === next.mode,
 );
 Streamdown.displayName = "Streamdown";
+
+// ============================================================================
+// Markdown Component (simple non-streaming renderer)
+// For backwards compatibility - uses static mode
+// ============================================================================
+
+export const Markdown = ({
+  children,
+  components,
+}: MarkdownOptions) => (
+  <Streamdown mode="static" components={components}>
+    {children}
+  </Streamdown>
+);
