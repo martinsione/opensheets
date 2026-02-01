@@ -1,33 +1,9 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { tool } from "ai";
 import * as z from "zod";
+import { isValidCellRange } from "../lib/cell-range";
 
 const DEFAULT_MAX_CELLS = 10000;
-
-/**
- * Validates whether a string is a valid Excel/spreadsheet cell range notation.
- * Supports various formats: A1, A1:B2, A:C, 1:10, etc.
- */
-function isValidCellRange(input: string): boolean {
-  if (!input || typeof input !== "string") return false;
-
-  const normalized = input.replace(/\s/g, "");
-  const cellOrCellRange = /^[A-Z]+\d+(:[A-Z]+\d+)?$/; // Cell or cell-to-cell range: "A1" or "A1:B2"
-  const columnRange = /^[A-Z]+:[A-Z]+$/; // Column-to-column range: "A:C"
-  const rowRange = /^\d+:\d+$/; // Row-to-row range: "1:10"
-  const cellToColumnRange = /^[A-Z]+\d+:[A-Z]+$/; // Cell-to-column range: "A1:B"
-  const columnToRowRange = /^[A-Z]+:\d+$/; // Column-to-row range: "A:1"
-  const rowToCellRange = /^\d+:[A-Z]+\d+$/; // Row-to-cell range: "1:A1"
-
-  return (
-    cellOrCellRange.test(normalized) ||
-    columnRange.test(normalized) ||
-    rowRange.test(normalized) ||
-    cellToColumnRange.test(normalized) ||
-    columnToRowRange.test(normalized) ||
-    rowToCellRange.test(normalized)
-  );
-}
 
 const ExplanationSchema = z
   .string()
