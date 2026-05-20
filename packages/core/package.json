@@ -15,11 +15,12 @@
     "typecheck": "tsgo --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^3.0.0",
-    "@ai-sdk/react": "^3.0.0",
+    "@ai-sdk/anthropic": "^4.0.0-canary.57",
+    "@ai-sdk/mcp": "^2.0.0-canary.52",
+    "@ai-sdk/react": "^4.0.0-canary.147",
     "@shikijs/langs": "^3.20.0",
     "@shikijs/themes": "^3.20.0",
-    "ai": "^6.0.0",
+    "ai": "^7.0.0-canary.146",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

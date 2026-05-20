@@ -6,7 +6,6 @@ import {
 import type * as z from "zod";
 import { SpreadsheetAgent, type SpreadsheetAgentUIMessage } from "./agent";
 import type { callOptionsSchema, messageMetadataSchema } from "./schema";
-import type { tools } from "./tools";
 
 export function createAgentUIStream({
   body,
@@ -16,12 +15,7 @@ export function createAgentUIStream({
     options: z.infer<typeof callOptionsSchema>;
   };
 }) {
-  return createAgentUIStreamBase<
-    z.infer<typeof callOptionsSchema>,
-    typeof tools,
-    never,
-    z.infer<typeof messageMetadataSchema>
-  >({
+  return createAgentUIStreamBase({
     agent: SpreadsheetAgent,
     options: body.options,
     sendSources: true,
@@ -29,7 +23,15 @@ export function createAgentUIStream({
     experimental_transform: [smoothStream()],
     messageMetadata: ({ part }) => {
       if (part.type === "finish") {
-        return { model: body.options.model, ...part.totalUsage };
+        const { totalUsage } = part;
+        return {
+          model: body.options.model,
+          inputTokens: totalUsage.inputTokens,
+          outputTokens: totalUsage.outputTokens,
+          totalTokens: totalUsage.totalTokens,
+          inputTokenDetails: totalUsage.inputTokenDetails,
+          outputTokenDetails: totalUsage.outputTokenDetails,
+        };
       }
     },
   });

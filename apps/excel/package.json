@@ -13,9 +13,9 @@
     "sideload:stop": "office-addin-debugging stop manifest.dev.xml"
   },
   "dependencies": {
-    "@ai-sdk/react": "^3.0.0",
+    "@ai-sdk/react": "^4.0.0-canary.147",
     "@repo/core": "workspace:*",
-    "ai": "^6.0.0",
+    "ai": "^7.0.0-canary.146",
     "lucide-react": "^0.562.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
