@@ -90,6 +90,7 @@ import {
   PlusIcon,
   RefreshCcwIcon,
   SettingsIcon,
+  XIcon,
 } from "lucide-react";
 import { Fragment, useMemo, useRef, useState } from "react";
 import type * as z from "zod";
@@ -133,10 +134,17 @@ export function Chat({ spreadsheetService, environment }: ChatProps) {
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editMode, setEditMode] = useState<"ask" | "auto">(EDIT_MODES[0].value);
+  const [mcpServers, setMcpServers] = useLocalStorage<{ url: string }[]>(
+    "MCP_SERVERS",
+    [],
+  );
+  const [mcpUrlInput, setMcpUrlInput] = useState("");
 
-  // Update ref synchronously during render to avoid stale closures in transport
+  // Update refs synchronously during render to avoid stale closures in transport
   const anthropicApiKeyRef = useRef(anthropicApiKey);
   anthropicApiKeyRef.current = anthropicApiKey;
+  const mcpServersRef = useRef(mcpServers);
+  mcpServersRef.current = mcpServers;
 
   const {
     addToolApprovalResponse,
@@ -162,6 +170,9 @@ export function Chat({ spreadsheetService, environment }: ChatProps) {
               environment,
               model,
               sheets: await spreadsheetService.getSheets(),
+              mcpServers: mcpServersRef.current.length
+                ? mcpServersRef.current
+                : undefined,
             } satisfies CallOptionsSchema,
           },
         });
@@ -368,7 +379,7 @@ export function Chat({ spreadsheetService, environment }: ChatProps) {
                   Configure your API key to use the chat.
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-2 py-2">
+              <div className="space-y-4 py-2">
                 <div className="space-y-2">
                   <label htmlFor="api-key" className="font-medium text-sm">
                     Anthropic API Key
@@ -383,6 +394,68 @@ export function Chat({ spreadsheetService, environment }: ChatProps) {
                   <p className="text-muted-foreground text-xs">
                     Your API key is stored locally and never sent to our
                     servers.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="mcp-url" className="font-medium text-sm">
+                    MCP Servers
+                  </label>
+                  <div className="space-y-1.5">
+                    {mcpServers.map((server, i) => (
+                      <div key={server.url} className="flex items-center gap-2">
+                        <Input
+                          value={server.url}
+                          readOnly
+                          className="font-mono text-xs"
+                        />
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            setMcpServers(mcpServers.filter((_, j) => j !== i))
+                          }
+                        >
+                          <XIcon className="size-3.5" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="mcp-url"
+                      placeholder="https://mcp-server.example.com/sse"
+                      value={mcpUrlInput}
+                      onChange={(e) => setMcpUrlInput(e.target.value)}
+                      className="font-mono text-xs"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && mcpUrlInput.trim()) {
+                          setMcpServers([
+                            ...mcpServers,
+                            { url: mcpUrlInput.trim() },
+                          ]);
+                          setMcpUrlInput("");
+                        }
+                      }}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!mcpUrlInput.trim()}
+                      onClick={() => {
+                        setMcpServers([
+                          ...mcpServers,
+                          { url: mcpUrlInput.trim() },
+                        ]);
+                        setMcpUrlInput("");
+                      }}
+                    >
+                      Add
+                    </Button>
+                  </div>
+                  <p className="text-muted-foreground text-xs">
+                    Connect to MCP servers to extend the agent with additional
+                    tools.
                   </p>
                 </div>
               </div>

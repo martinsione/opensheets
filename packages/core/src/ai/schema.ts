@@ -14,18 +14,27 @@ export const models = [
 
 const modelSchema = z.enum(models.map((m) => m.value));
 
+const mcpServerSchema = z.object({
+  url: z.string().url(),
+});
+
 export const callOptionsSchema = z.object({
   anthropicApiKey: z.string(),
   model: modelSchema.default("anthropic:claude-opus-4-5"),
   sheets: z.array(Sheet),
   environment: z.enum(["excel", "google-sheets", "web"]),
+  mcpServers: z.array(mcpServerSchema).optional(),
 });
 
 export const messageMetadataSchema = z.object({
   model: modelSchema.optional(),
-  cachedInputTokens: z.number().optional(),
   inputTokens: z.number().optional(),
   outputTokens: z.number().optional(),
-  reasoningTokens: z.number().optional(),
   totalTokens: z.number().optional(),
+  inputTokenDetails: z
+    .object({ cacheReadTokens: z.number().optional() })
+    .optional(),
+  outputTokenDetails: z
+    .object({ reasoningTokens: z.number().optional() })
+    .optional(),
 });
